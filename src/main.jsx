@@ -1326,6 +1326,280 @@ function PremarketUI(){
 
  </div>;
      }
+
+function HeatmapUI(){
+ const [mode,setMode]=useState('Change %');
+ const [universe,setUniverse]=useState('NIFTY 50');
+ const [timeframe,setTimeframe]=useState('1D');
+
+ const sectors=[
+  {name:'BANKING',change:1.42,stocks:[
+   ['HDFCBANK',1.85],['ICICIBANK',1.31],['SBIN',1.09],['AXISBANK',0.56],['KOTAKBANK',0.72]
+  ]},
+  {name:'IT',change:-0.85,stocks:[
+   ['TCS',-1.32],['INFY',-0.87],['WIPRO',-0.96],['HCLTECH',-1.48]
+  ]},
+  {name:'ENERGY',change:1.11,stocks:[
+   ['RELIANCE',1.38],['ONGC',0.82],['COALINDIA',0.74],['BPCL',1.21]
+  ]},
+  {name:'AUTO',change:0.34,stocks:[
+   ['M&M',1.12],['MARUTI',0.31],['TATAMOTORS',0.26],['BAJAJ-AUTO',0.18]
+  ]},
+  {name:'PHARMA',change:0.48,stocks:[
+   ['SUNPHARMA',0.69],['DRREDDY',0.42],['CIPLA',0.33],['DIVISLAB',0.51]
+  ]},
+  {name:'METALS',change:-0.29,stocks:[
+   ['TATASTEEL',-0.67],['JSWSTEEL',-0.32],['HINDALCO',-0.21],['VEDL',0.10]
+  ]},
+  {name:'CONSUMER',change:0.71,stocks:[
+   ['BAJFINANCE',1.26],['BAJAJFINSV',0.93]
+  ]},
+  {name:'INFRA',change:0.63,stocks:[
+   ['LT',0.88],['ADANIENT',0.57]
+  ]},
+  {name:'REALTY',change:0.27,stocks:[
+   ['DLF',0.44],['GODREJPROP',0.31]
+  ]},
+  {name:'TELECOM',change:-0.12,stocks:[
+   ['BHARTIARTL',-0.08],['IDEA',-0.23]
+  ]}
+ ];
+
+ const allStocks=sectors.flatMap(s=>s.stocks.map(x=>({...x,sector:s.name})));
+ const gainers=[...allStocks].sort((a,b)=>b[1]-a[1]).slice(0,5);
+ const losers=[...allStocks].sort((a,b)=>a[1]-b[1]).slice(0,5);
+
+ const color=value=>{
+  if(value>=2)return '#075b3c';
+  if(value>=1)return '#087348';
+  if(value>0)return '#13563f';
+  if(value===0)return '#263238';
+  if(value<=-2)return '#7d2634';
+  if(value<=-1)return '#742d39';
+  return '#522e38';
+ };
+
+ const textColor=value=>value>=0?'#00d68b':'#ff6572';
+
+ const panel={
+  background:'#0d171d',
+  border:'1px solid #20323a',
+  borderRadius:12,
+  padding:14
+ };
+
+ const button={
+  background:'#111e25',
+  border:'1px solid #20323a',
+  borderRadius:8,
+  color:'#cbd5db',
+  padding:'8px 12px',
+  cursor:'pointer'
+ };
+
+ const sectorBox=(sector)=>{
+  const sorted=[...sector.stocks].sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+  return <div key={sector.name} style={{
+   background:sector.change>=0?'#082c22':'#301820',
+   border:'1px solid #20323a',
+   borderRadius:12,
+   padding:8,
+   minWidth:0
+  }}>
+   <div style={{
+    display:'flex',
+    justifyContent:'space-between',
+    alignItems:'center',
+    padding:'6px 8px 10px',
+    gap:8
+   }}>
+    <strong style={{fontSize:13}}>{sector.name}</strong>
+    <strong style={{color:textColor(sector.change),fontSize:13}}>
+     {sector.change>0?'+':''}{sector.change.toFixed(2)}%
+    </strong>
+   </div>
+   <div style={{
+    display:'grid',
+    gridTemplateColumns:'repeat(2,minmax(0,1fr))',
+    gap:4
+   }}>
+    {sorted.map(([symbol,change])=>
+     <div key={symbol} style={{
+      background:color(change),
+      borderRadius:7,
+      padding:'12px 8px',
+      minHeight:65,
+      display:'flex',
+      flexDirection:'column',
+      justifyContent:'space-between',
+      overflow:'hidden'
+     }}>
+      <strong style={{fontSize:12,overflowWrap:'anywhere'}}>{symbol}</strong>
+      <strong style={{fontSize:15,color:textColor(change)}}>
+       {change>0?'+':''}{change.toFixed(2)}%
+      </strong>
+     </div>
+    )}
+   </div>
+  </div>;
+ };
+
+ return <div style={{display:'grid',gap:14}}>
+  <section style={panel}>
+   <div style={{
+    display:'flex',
+    justifyContent:'space-between',
+    alignItems:'center',
+    flexWrap:'wrap',
+    gap:12
+   }}>
+    <div>
+     <span className="eyebrow">MARKET VISUALIZATION</span>
+     <h2 style={{margin:'6px 0'}}>Heatmap</h2>
+     <p style={{color:'#91a2a9',fontSize:12}}>
+      Sector performance and constituent overview
+     </p>
+    </div>
+    <span style={{
+     padding:'7px 10px',
+     borderRadius:8,
+     background:'#332717',
+     color:'#e6bb65',
+     fontSize:11
+    }}>DEMO DATA</span>
+   </div>
+
+   <div style={{
+    display:'flex',
+    gap:8,
+    flexWrap:'wrap',
+    marginTop:16
+   }}>
+    {['Market Heatmap','Sector Map','Volume Map','Relative Strength'].map(name=>
+     <button key={name} style={button}>{name}</button>
+    )}
+   </div>
+  </section>
+
+  <div style={{
+   display:'grid',
+   gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',
+   gap:10
+  }}>
+   {[
+    ['MARKET','NIFTY 50','Awaiting live data'],
+    ['BREADTH','Advancers / Decliners','Awaiting live data'],
+    ['STRONGEST SECTOR','Banking','Demo'],
+    ['WEAKEST SECTOR','IT','Demo']
+   ].map(([label,value,sub])=>
+    <div key={label} style={panel}>
+     <div style={{fontSize:10,color:'#91a2a9',letterSpacing:1}}>{label}</div>
+     <strong style={{display:'block',marginTop:8,fontSize:16}}>{value}</strong>
+     <div style={{fontSize:11,color:'#91a2a9',marginTop:6}}>{sub}</div>
+    </div>
+   )}
+  </div>
+
+  <section style={panel}>
+   <div style={{
+    display:'flex',
+    gap:8,
+    flexWrap:'wrap',
+    marginBottom:14
+   }}>
+    <select value={universe} onChange={e=>setUniverse(e.target.value)} style={button}>
+     <option>NIFTY 50</option>
+     <option>NIFTY 100</option>
+     <option>NIFTY 500</option>
+    </select>
+
+    <select value={mode} onChange={e=>setMode(e.target.value)} style={button}>
+     <option>Change %</option>
+     <option>Relative Strength</option>
+     <option>Volume</option>
+     <option>Market Cap</option>
+    </select>
+
+    {['1D','1W','1M','1Y'].map(tf=>
+     <button key={tf} onClick={()=>setTimeframe(tf)}
+      style={{
+       ...button,
+       background:timeframe===tf?'#075b3c':'#111e25',
+       color:timeframe===tf?'#00d68b':'#cbd5db'
+      }}>
+      {tf}
+     </button>
+    )}
+   </div>
+
+   <div style={{
+    display:'grid',
+    gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',
+    gap:8
+   }}>
+    {sectors.map(sector=>sectorBox(sector))}
+   </div>
+
+   <div style={{
+    display:'flex',
+    flexWrap:'wrap',
+    gap:8,
+    marginTop:14,
+    fontSize:11,
+    color:'#91a2a9'
+   }}>
+    <span>Green = Positive</span>
+    <span>·</span>
+    <span>Red = Negative</span>
+    <span>·</span>
+    <span>{universe}</span>
+    <span>·</span>
+    <span>{timeframe}</span>
+    <span>·</span>
+    <span>{mode}</span>
+   </div>
+  </section>
+
+  <div style={{
+   display:'grid',
+   gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',
+   gap:14
+  }}>
+   {[['TOP GAINERS',gainers],['TOP LOSERS',losers]].map(([title,list])=>
+    <section key={title} style={panel}>
+     <h3 style={{marginTop:0}}>{title}</h3>
+     {list.map(stock=>
+      <div key={stock[0]} style={{
+       display:'flex',
+       justifyContent:'space-between',
+       padding:'10px 0',
+       borderBottom:'1px solid #20323a'
+      }}>
+       <span>{stock[0]}</span>
+       <strong style={{color:textColor(stock[1])}}>
+        {stock[1]>0?'+':''}{stock[1].toFixed(2)}%
+       </strong>
+      </div>
+     )}
+    </section>
+   )}
+  </div>
+
+  <div style={{
+   padding:12,
+   border:'1px solid #5b4525',
+   background:'#251d12',
+   borderRadius:10,
+   color:'#d6b77c',
+   fontSize:12
+  }}>
+   UI prototype only. Stock values and sector performance are illustrative.
+   Live market data, market-cap sizing, volume analytics and stock interactions
+   will be connected in subsequent steps.
+  </div>
+ </div>;
+}
+
 function App(){
  const [active,setActive]=useState('Dashboard');
  const [dark,setDark]=useState(true);
