@@ -192,3 +192,49 @@ def get_available_expiries(underlying):
         contract["expiry"]
         for contract in contracts
     })
+def get_equity_instruments(symbols):
+    """
+    Resolve NSE equity symbols to Angel One instrument tokens.
+    """
+
+    requested = {
+        str(symbol).strip().upper()
+        for symbol in symbols
+        if str(symbol).strip()
+    }
+
+    instruments = load_instruments()
+    results = {}
+
+    for item in instruments:
+        if not isinstance(item, dict):
+            continue
+
+        if str(item.get("exch_seg", "")).upper() != "NSE":
+            continue
+
+        trading_symbol = str(
+            item.get("symbol", "")
+        ).strip().upper()
+
+        if not trading_symbol.endswith("-EQ"):
+            continue
+
+        base_symbol = trading_symbol[:-3]
+
+        if base_symbol not in requested:
+            continue
+
+        results[base_symbol] = {
+            "symbol": base_symbol,
+            "trading_symbol": trading_symbol,
+            "token": str(item.get("token", "")),
+            "exchange": "NSE",
+            "instrument_type": "EQ",
+            "name": item.get("name", base_symbol),
+        }
+
+    return [
+        results[symbol]
+        for symbol in sorted(results)
+    ]
