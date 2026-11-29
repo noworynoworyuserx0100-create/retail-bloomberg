@@ -12,6 +12,7 @@ from .angel import angel_feed
 from .instrument_master import (
     get_available_expiries,
     get_option_contracts,
+    get_equity_instruments,
 )
 from .news_intelligence import get_premarket_news
 
@@ -471,4 +472,53 @@ async def premarket_news(category: str = "all"):
         raise HTTPException(
             status_code=502,
             detail="Unable to retrieve pre-market news"
+        )
+@app.get("/api/v1/heatmap/instruments")
+async def heatmap_instruments(symbols: str):
+    symbol_list = [
+        symbol.strip().upper()
+        for symbol in symbols.split(",")
+        if symbol.strip()
+    ]
+
+    if not symbol_list:
+        raise HTTPException(
+            status_code=400,
+            detail="Provide stock symbols"
+        )
+
+    if len(symbol_list) > 500:
+        raise HTTPException(
+            status_code=400,
+            detail="Maximum 500 symbols per request"
+        )
+
+    try:
+        results = await run_in_threadpool(
+            get_equity_instruments,
+            symbol_list
+        )
+
+        found = {
+            item["symbol"]
+            for item in results
+        }
+
+        missing = [
+            symbol
+            for symbol in symbol_list
+            if symbol not in found
+        ]
+
+        return {
+            "requested": len(symbol_list),
+            "resolved": len(results),
+            "missing": missing,
+            "instruments": results,
+        }
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Instrument resolution failed: {exc}"
         )
