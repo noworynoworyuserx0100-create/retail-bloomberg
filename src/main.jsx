@@ -1399,42 +1399,39 @@ function HeatmapUI({ticks}){
 
   return()=>{cancelled=true;};
  },[universe]);
- const sectors=[
-  {name:'BANKING',change:1.42,stocks:[
-   ['HDFCBANK',1.85],['ICICIBANK',1.31],['SBIN',1.09],['AXISBANK',0.56],['KOTAKBANK',0.72]
-  ]},
-  {name:'IT',change:-0.85,stocks:[
-   ['TCS',-1.32],['INFY',-0.87],['WIPRO',-0.96],['HCLTECH',-1.48]
-  ]},
-  {name:'ENERGY',change:1.11,stocks:[
-   ['RELIANCE',1.38],['ONGC',0.82],['COALINDIA',0.74],['BPCL',1.21]
-  ]},
-  {name:'AUTO',change:0.34,stocks:[
-   ['M&M',1.12],['MARUTI',0.31],['TATAMOTORS',0.26],['BAJAJ-AUTO',0.18]
-  ]},
-  {name:'PHARMA',change:0.48,stocks:[
-   ['SUNPHARMA',0.69],['DRREDDY',0.42],['CIPLA',0.33],['DIVISLAB',0.51]
-  ]},
-  {name:'METALS',change:-0.29,stocks:[
-   ['TATASTEEL',-0.67],['JSWSTEEL',-0.32],['HINDALCO',-0.21],['VEDL',0.10]
-  ]},
-  {name:'CONSUMER',change:0.71,stocks:[
-   ['BAJFINANCE',1.26],['BAJAJFINSV',0.93]
-  ]},
-  {name:'INFRA',change:0.63,stocks:[
-   ['LT',0.88],['ADANIENT',0.57]
-  ]},
-  {name:'REALTY',change:0.27,stocks:[
-   ['DLF',0.44],['GODREJPROP',0.31]
-  ]},
-  {name:'TELECOM',change:-0.12,stocks:[
-   ['BHARTIARTL',-0.08],['IDEA',-0.23]
-  ]}
- ];
+ const liveStocks=heatmapInstruments.map(instrument=>{
+  const token=String(instrument.token);
+  const tick=ticks[token];
 
- const allStocks=sectors.flatMap(s=>s.stocks.map(x=>({...x,sector:s.name})));
- const gainers=[...allStocks].sort((a,b)=>b[1]-a[1]).slice(0,5);
- const losers=[...allStocks].sort((a,b)=>a[1]-b[1]).slice(0,5);
+  return {
+   symbol:instrument.symbol||instrument.name||token,
+   name:instrument.name||instrument.symbol||token,
+   sector:instrument.sector||'Other',
+   token,
+   price:Number(tick?.price)||0,
+   live:Boolean(tick?.price)
+  };
+ });
+
+ const sectors=Object.values(
+  liveStocks.reduce((groups,stock)=>{
+   const sector=stock.sector||'Other';
+
+   if(!groups[sector]){
+    groups[sector]={
+     name:sector,
+     stocks:[]
+    };
+   }
+
+   groups[sector].stocks.push(stock);
+   return groups;
+  },{})
+ );
+
+ const allStocks=liveStocks;
+ const gainers=[];
+ const losers=[];
 
  const color=value=>{
   if(value>=2)return '#075b3c';
