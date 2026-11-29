@@ -1379,7 +1379,7 @@ function HeatmapUI({ticks}){
        body:JSON.stringify({
         exchange:'NSE',
         tokens:tokens.slice(i,i+100),
-        mode:1
+        mode:3
        })
       }
      );
