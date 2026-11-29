@@ -1327,11 +1327,78 @@ function PremarketUI(){
  </div>;
      }
 
-function HeatmapUI(){
+function HeatmapUI({ticks}){
  const [mode,setMode]=useState('Change %');
  const [universe,setUniverse]=useState('NIFTY 50');
  const [timeframe,setTimeframe]=useState('1D');
+ const [heatmapInstruments,setHeatmapInstruments]=useState([]);
+ const [heatmapStatus,setHeatmapStatus]=useState('Loading instruments...');
+ const [heatmapTokens,setHeatmapTokens]=useState([]);
 
+ useEffect(()=>{
+  let cancelled=false;
+
+  async function loadHeatmapTokens(){
+   try{
+    const symbols=HEATMAP_UNIVERSES[universe]||[];
+
+    if(!symbols.length){
+     setHeatmapInstruments([]);
+     setHeatmapTokens([]);
+     setHeatmapStatus(`${universe} constituents not configured yet`);
+     return;
+    }
+
+    setHeatmapStatus('Resolving Angel One tokens...');
+
+    const response=await fetch(
+     `https://retail-bloomberg-2.onrender.com/api/v1/heatmap/instruments?symbols=${encodeURIComponent(symbols.map(s=>s.symbol).join(','))}`
+    );
+
+    if(!response.ok)throw new Error(`Resolver error ${response.status}`);
+
+    const result=await response.json();
+
+    if(cancelled)return;
+
+    setHeatmapInstruments(result.instruments||[]);
+    setHeatmapTokens((result.instruments||[]).map(x=>String(x.token)));
+
+    setHeatmapStatus(
+     `${result.resolved}/${result.requested} instruments resolved`
+    );
+
+    const tokens=(result.instruments||[]).map(x=>String(x.token));
+
+    for(let i=0;i<tokens.length;i+=100){
+     await fetch(
+      'https://retail-bloomberg-2.onrender.com/api/v1/market/subscribe',
+      {
+       method:'POST',
+       headers:{'Content-Type':'application/json'},
+       body:JSON.stringify({
+        exchange:'NSE',
+        tokens:tokens.slice(i,i+100),
+        mode:1
+       })
+      }
+     );
+    }
+
+    if(!cancelled){
+     setHeatmapStatus(`${result.resolved} instruments resolved · Live subscription requested`);
+    }
+   }catch(error){
+    if(!cancelled){
+     setHeatmapStatus('Heatmap feed error: '+error.message);
+    }
+   }
+  }
+
+  loadHeatmapTokens();
+
+  return()=>{cancelled=true;};
+ },[universe]);
  const sectors=[
   {name:'BANKING',change:1.42,stocks:[
    ['HDFCBANK',1.85],['ICICIBANK',1.31],['SBIN',1.09],['AXISBANK',0.56],['KOTAKBANK',0.72]
