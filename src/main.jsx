@@ -1507,11 +1507,12 @@ function HeatmapUI(){
     flexWrap:'wrap',
     marginBottom:14
    }}>
-    <select value={universe} onChange={e=>setUniverse(e.target.value)} style={button}>
-     <option>NIFTY 50</option>
-     <option>NIFTY 100</option>
-     <option>NIFTY 500</option>
-    </select>
+   <select value={universe} onChange={e=>setUniverse(e.target.value)} style={button}>
+ <option>NIFTY 50</option>
+ <option>NIFTY 100</option>
+ <option>NIFTY 500</option>
+ <option>NIFTY BANK</option>
+</select>
 
     <select value={mode} onChange={e=>setMode(e.target.value)} style={button}>
      <option>Change %</option>
