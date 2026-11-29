@@ -49,7 +49,7 @@ const nifty50 = [
   { symbol: "TITAN", name: "Titan Company", sector: "Consumer Durables" },
   { symbol: "TRENT", name: "Trent", sector: "Retail" },
   { symbol: "ULTRACEMCO", name: "UltraTech Cement", sector: "Cement" },
-  { symbol: "WIPRO", name: "Wipro", sector: "IT" },
+
 ];
 
 export const HEATMAP_UNIVERSES = {
