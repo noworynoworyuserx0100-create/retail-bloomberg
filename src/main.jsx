@@ -1472,10 +1472,21 @@ function HeatmapUI({ticks}){
   cursor:'pointer'
  };
 
- const sectorBox=(sector)=>{
-  const sorted=[...sector.stocks].sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+  const sectorBox=(sector)=>{
+  const validStocks=sector.stocks.filter(
+   stock=>stock.changeAvailable
+  );
+
+  const sectorChange=validStocks.length
+   ?validStocks.reduce((sum,stock)=>sum+stock.change,0)/validStocks.length
+   :0;
+
+  const sorted=[...sector.stocks].sort(
+   (a,b)=>Math.abs(b.change)-Math.abs(a.change)
+  );
+
   return <div key={sector.name} style={{
-   background:sector.change>=0?'#082c22':'#301820',
+   background:sectorChange>=0?'#082c22':'#301820',
    border:'1px solid #20323a',
    borderRadius:12,
    padding:8,
@@ -1489,18 +1500,19 @@ function HeatmapUI({ticks}){
     gap:8
    }}>
     <strong style={{fontSize:13}}>{sector.name}</strong>
-    <strong style={{color:textColor(sector.change),fontSize:13}}>
-     {sector.change>0?'+':''}{sector.change.toFixed(2)}%
+    <strong style={{color:textColor(sectorChange),fontSize:13}}>
+     {sectorChange>0?'+':''}{sectorChange.toFixed(2)}%
     </strong>
    </div>
+
    <div style={{
     display:'grid',
     gridTemplateColumns:'repeat(2,minmax(0,1fr))',
     gap:4
    }}>
-    {sorted.map(([symbol,change])=>
-     <div key={symbol} style={{
-      background:color(change),
+    {sorted.map(stock=>
+     <div key={stock.symbol} style={{
+      background:stock.changeAvailable?color(stock.change):'#263238',
       borderRadius:7,
       padding:'12px 8px',
       minHeight:65,
@@ -1509,9 +1521,13 @@ function HeatmapUI({ticks}){
       justifyContent:'space-between',
       overflow:'hidden'
      }}>
-      <strong style={{fontSize:12,overflowWrap:'anywhere'}}>{symbol}</strong>
-      <strong style={{fontSize:15,color:textColor(change)}}>
-       {change>0?'+':''}{change.toFixed(2)}%
+      <strong style={{fontSize:12,overflowWrap:'anywhere'}}>
+       {stock.symbol}
+      </strong>
+      <strong style={{fontSize:15,color:textColor(stock.change)}}>
+       {stock.changeAvailable
+        ?`${stock.change>0?'+':''}${stock.change.toFixed(2)}%`
+        :'--'}
       </strong>
      </div>
     )}
