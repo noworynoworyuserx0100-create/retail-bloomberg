@@ -1639,6 +1639,12 @@ function HeatmapUI({ticks}){
     </div>
     <div style={{marginTop:6}}>
      Previous close available: {liveStocks.filter(stock=>stock.changeAvailable).length}
+         <div style={{marginTop:6}}>
+     Tick raw fields: {Object.keys(liveStocks.find(stock=>stock.live)?.raw||{}).join(', ')}
+    </div>
+    <div style={{marginTop:6}}>
+     Close field: {String(liveStocks.find(stock=>stock.live)?.raw?.close_price)}
+    </div>
     </div>
    </div>
    <div style={{
