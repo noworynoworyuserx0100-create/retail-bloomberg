@@ -1420,6 +1420,7 @@ function HeatmapUI({ticks}){
    price,
    previousClose,
    change,
+   raw,
    live:Boolean(price),
    changeAvailable:previousClose>0
   };
