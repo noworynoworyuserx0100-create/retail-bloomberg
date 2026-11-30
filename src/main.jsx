@@ -1406,7 +1406,7 @@ function HeatmapUI({ticks}){
 
   const price=Number(tick?.price)||0;
   const raw=tick?.raw||{};
-  const previousClose=Number(raw.close_price)/100||0;
+  const previousClose=Number(raw.close_price_of_the_day)/100||0;
 
   const change=previousClose>0&&price>0
    ?((price-previousClose)/previousClose)*100
