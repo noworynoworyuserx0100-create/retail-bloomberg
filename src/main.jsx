@@ -1623,7 +1623,23 @@ function HeatmapUI({ticks}){
      </button>
     )}
    </div>
-
+   <div style={{
+    ...panel,
+    fontSize:12,
+    color:'#91a2a9',
+    marginBottom:10
+   }}>
+    <div>Feed status: {heatmapStatus}</div>
+    <div style={{marginTop:6}}>
+     Instruments resolved: {heatmapInstruments.length}
+    </div>
+    <div style={{marginTop:6}}>
+     Live ticks received: {liveStocks.filter(stock=>stock.live).length}
+    </div>
+    <div style={{marginTop:6}}>
+     Previous close available: {liveStocks.filter(stock=>stock.changeAvailable).length}
+    </div>
+   </div>
    <div style={{
     display:'grid',
     gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',
