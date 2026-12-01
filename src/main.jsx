@@ -1773,6 +1773,7 @@ function HeatmapUI({ticks}){
       Close field: {String(liveStocks.find(stock=>stock.live)?.raw?.close_price)}
      </div>
     </div>
+       </div>
    <div style={{
     display:'grid',
     gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',
