@@ -522,3 +522,141 @@ async def heatmap_instruments(symbols: str):
             status_code=502,
             detail=f"Instrument resolution failed: {exc}"
         )
+
+@app.get("/api/v1/heatmap/candles")
+async def heatmap_candles(
+    symbols: str,
+    interval: str = "ONE_DAY",
+    days: int = 30
+):
+    symbol_list = [
+        symbol.strip().upper()
+        for symbol in symbols.split(",")
+        if symbol.strip()
+    ]
+
+    if not symbol_list or len(symbol_list) > 20:
+        raise HTTPException(
+            status_code=400,
+            detail="Provide 1-20 stock symbols"
+        )
+
+    interval = interval.strip().upper()
+
+    if interval not in {"ONE_DAY", "ONE_HOUR", "FIFTEEN_MINUTE"}:
+        raise HTTPException(
+            status_code=400,
+            detail="Supported intervals: ONE_DAY, ONE_HOUR, FIFTEEN_MINUTE"
+        )
+
+    if days < 1 or days > 365:
+        raise HTTPException(
+            status_code=400,
+            detail="Days must be between 1 and 365"
+        )
+
+    if angel_feed.smart is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Angel One session is not ready"
+        )
+
+    try:
+        instruments = await run_in_threadpool(
+            get_equity_instruments,
+            symbol_list
+        )
+
+        instrument_map = {
+            item["symbol"]: item
+            for item in instruments
+        }
+
+        now = datetime.now(IST)
+        start = now - timedelta(days=days)
+
+        results = []
+        missing = []
+
+        for symbol in symbol_list:
+            instrument = instrument_map.get(symbol)
+
+            if not instrument:
+                missing.append(symbol)
+                continue
+
+            params = {
+                "exchange": "NSE",
+                "symboltoken": instrument["token"],
+                "interval": interval,
+                "fromdate": start.strftime("%Y-%m-%d %H:%M"),
+                "todate": now.strftime("%Y-%m-%d %H:%M")
+            }
+
+            try:
+                response = await run_in_threadpool(
+                    angel_feed.smart.getCandleData,
+                    params
+                )
+
+                rows = (
+                    response.get("data", [])
+                    if response and response.get("status")
+                    else []
+                )
+
+                candles = []
+
+                for row in rows:
+                    if not row or len(row) < 6:
+                        continue
+
+                    candle_time = datetime.fromisoformat(
+                        str(row[0]).replace("Z", "+00:00")
+                    )
+
+                    if candle_time.tzinfo is None:
+                        candle_time = candle_time.replace(tzinfo=IST)
+
+                    candles.append({
+                        "time": int(candle_time.timestamp()),
+                        "open": float(row[1]),
+                        "high": float(row[2]),
+                        "low": float(row[3]),
+                        "close": float(row[4]),
+                        "volume": float(row[5])
+                    })
+
+                results.append({
+                    "symbol": symbol,
+                    "token": instrument["token"],
+                    "count": len(candles),
+                    "candles": candles
+                })
+
+            except Exception as exc:
+                results.append({
+                    "symbol": symbol,
+                    "token": instrument["token"],
+                    "count": 0,
+                    "candles": [],
+                    "error": str(exc)
+                })
+
+        return {
+            "interval": interval,
+            "days": days,
+            "requested": len(symbol_list),
+            "resolved": len(instruments),
+            "missing": missing,
+            "results": results
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Heatmap candle retrieval failed: {exc}"
+        )
