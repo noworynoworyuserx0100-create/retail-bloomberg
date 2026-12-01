@@ -1412,10 +1412,13 @@ function HeatmapUI({ticks}){
    ?((price-previousClose)/previousClose)*100
    :0;
 
+  const meta=(HEATMAP_UNIVERSES[universe]||[])
+   .find(item=>item.symbol===instrument.symbol);
+
   return {
    symbol:instrument.symbol||instrument.name||token,
-   name:instrument.name||instrument.symbol||token,
-   sector:instrument.sector||'Other',
+   name:meta?.name||instrument.name||instrument.symbol||token,
+   sector:meta?.sector||instrument.sector||'Other',
    token,
    price,
    previousClose,
