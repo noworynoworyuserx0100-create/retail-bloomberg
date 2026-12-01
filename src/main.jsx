@@ -1487,12 +1487,20 @@ function HeatmapUI({ticks}){
  };
 
   const sectorBox=(sector)=>{
-  const validStocks=sector.stocks.filter(
+  const valid=sector.stocks.filter(
    stock=>stock.changeAvailable
   );
 
-  const sectorChange=validStocks.length
-   ?validStocks.reduce((sum,stock)=>sum+stock.change,0)/validStocks.length
+  const advances=valid.filter(stock=>stock.change>0).length;
+  const declines=valid.filter(stock=>stock.change<0).length;
+  const unchanged=valid.filter(stock=>stock.change===0).length;
+
+  const sectorChange=valid.length
+   ?valid.reduce((sum,stock)=>sum+stock.change,0)/valid.length
+   :0;
+
+  const positiveRatio=valid.length
+   ?(advances/valid.length)*100
    :0;
 
   const sorted=[...sector.stocks].sort(
@@ -1503,50 +1511,121 @@ function HeatmapUI({ticks}){
    background:sectorChange>=0?'#082c22':'#301820',
    border:'1px solid #20323a',
    borderRadius:12,
-   padding:8,
+   padding:10,
    minWidth:0
   }}>
+
    <div style={{
     display:'flex',
     justifyContent:'space-between',
     alignItems:'center',
-    padding:'6px 8px 10px',
     gap:8
    }}>
-    <strong style={{fontSize:13}}>{sector.name}</strong>
-    <strong style={{color:textColor(sectorChange),fontSize:13}}>
-     {sectorChange>0?'+':''}{sectorChange.toFixed(2)}%
+    <strong style={{fontSize:13}}>
+     {sector.name}
     </strong>
+
+    <strong style={{
+     color:textColor(sectorChange),
+     fontSize:13
+    }}>
+     {valid.length
+      ?`${sectorChange>0?'+':''}${sectorChange.toFixed(2)}%`
+      :'--'}
+    </strong>
+   </div>
+
+   <div style={{
+    display:'flex',
+    justifyContent:'space-between',
+    marginTop:10,
+    fontSize:11,
+    gap:6
+   }}>
+    <span style={{color:'#00d68b'}}>
+     ▲ {advances}
+    </span>
+
+    <span style={{color:'#ff6572'}}>
+     ▼ {declines}
+    </span>
+
+    <span style={{color:'#91a2a9'}}>
+     = {unchanged}
+    </span>
+   </div>
+
+   <div style={{
+ height:7,
+ display:'flex',
+ background:'#263238',
+ borderRadius:5,
+ overflow:'hidden',
+ marginTop:8
+}}>
+ <div style={{
+  width:`${valid.length?(advances/valid.length)*100:0}%`,
+  height:'100%',
+  background:'#00d68b'
+ }}></div>
+
+ <div style={{
+  width:`${valid.length?(declines/valid.length)*100:0}%`,
+  height:'100%',
+  background:'#ff6572'
+ }}></div>
+</div>
+
+   <div style={{
+    fontSize:10,
+    color:'#91a2a9',
+    marginTop:5
+   }}>
+    {valid.length} stocks · {positiveRatio.toFixed(0)}% advancing
    </div>
 
    <div style={{
     display:'grid',
     gridTemplateColumns:'repeat(2,minmax(0,1fr))',
-    gap:4
+    gap:4,
+    marginTop:10
    }}>
     {sorted.map(stock=>
      <div key={stock.symbol} style={{
-      background:stock.changeAvailable?color(stock.change):'#263238',
+      background:stock.changeAvailable
+       ?color(stock.change)
+       :'#263238',
       borderRadius:7,
-      padding:'12px 8px',
+      padding:'10px 8px',
       minHeight:65,
       display:'flex',
       flexDirection:'column',
       justifyContent:'space-between',
       overflow:'hidden'
      }}>
-      <strong style={{fontSize:12,overflowWrap:'anywhere'}}>
+
+      <strong style={{
+       fontSize:12,
+       overflowWrap:'anywhere'
+      }}>
        {stock.symbol}
       </strong>
-      <strong style={{fontSize:15,color:textColor(stock.change)}}>
+
+      <strong style={{
+       fontSize:15,
+       color:textColor(stock.change)
+      }}>
        {stock.changeAvailable
         ?`${stock.change>0?'+':''}${stock.change.toFixed(2)}%`
         :'--'}
       </strong>
+
      </div>
     )}
    </div>
+
   </div>;
+ }; 
  };
  const advancing = validStocks.filter(stock=>stock.change>0).length;
  const declining = validStocks.filter(stock=>stock.change<0).length;
