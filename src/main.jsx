@@ -1625,7 +1625,6 @@ function HeatmapUI({ticks}){
    </div>
 
   </div>;
- }; 
  };
  const advancing = validStocks.filter(stock=>stock.change>0).length;
  const declining = validStocks.filter(stock=>stock.change<0).length;
@@ -1765,16 +1764,15 @@ function HeatmapUI({ticks}){
     <div style={{marginTop:6}}>
      Live ticks received: {liveStocks.filter(stock=>stock.live).length}
     </div>
-    <div style={{marginTop:6}}>
+       <div style={{marginTop:6}}>
      Previous close available: {liveStocks.filter(stock=>stock.changeAvailable).length}
-         <div style={{marginTop:6}}>
-     Tick raw fields: {Object.keys(liveStocks.find(stock=>stock.live)?.raw||{}).join(', ')}
+     <div style={{marginTop:6}}>
+      Tick raw fields: {Object.keys(liveStocks.find(stock=>stock.live)?.raw||{}).join(', ')}
+     </div>
+     <div style={{marginTop:6}}>
+      Close field: {String(liveStocks.find(stock=>stock.live)?.raw?.close_price)}
+     </div>
     </div>
-    <div style={{marginTop:6}}>
-     Close field: {String(liveStocks.find(stock=>stock.live)?.raw?.close_price)}
-    </div>
-    </div>
-   </div>
    <div style={{
     display:'grid',
     gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',
