@@ -1548,7 +1548,43 @@ function HeatmapUI({ticks}){
    </div>
   </div>;
  };
+ const advancing = validStocks.filter(stock=>stock.change>0).length;
+ const declining = validStocks.filter(stock=>stock.change<0).length;
+ const unchanged = validStocks.filter(stock=>stock.change===0).length;
 
+ const validSectors = sectors.map(sector=>{
+  const stocks=sector.stocks.filter(stock=>stock.changeAvailable);
+
+  return {
+   name:sector.name,
+   change:stocks.length
+    ?stocks.reduce((sum,stock)=>sum+stock.change,0)/stocks.length
+    :null
+  };
+ }).filter(sector=>sector.change!==null);
+
+ const strongestSector=[...validSectors]
+  .sort((a,b)=>b.change-a.change)[0];
+
+ const weakestSector=[...validSectors]
+  .sort((a,b)=>a.change-b.change)[0];
+
+ const summaryCards=[
+  ['MARKET',universe,`${validStocks.length} stocks with previous close`],
+  ['BREADTH',`${advancing} / ${declining}`,`${unchanged} unchanged`],
+  ['STRONGEST SECTOR',
+   strongestSector?.name||'—',
+   strongestSector
+    ?`${strongestSector.change>0?'+':''}${strongestSector.change.toFixed(2)}%`
+    :'Awaiting data'
+  ],
+  ['WEAKEST SECTOR',
+   weakestSector?.name||'—',
+   weakestSector
+    ?`${weakestSector.change>0?'+':''}${weakestSector.change.toFixed(2)}%`
+    :'Awaiting data'
+  ]
+ ];
  return <div style={{display:'grid',gap:14}}>
   <section style={panel}>
    <div style={{
@@ -1586,25 +1622,25 @@ function HeatmapUI({ticks}){
    </div>
   </section>
 
-  <div style={{
+    <div style={{
    display:'grid',
    gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',
    gap:10
   }}>
-   {[
-    ['MARKET','NIFTY 50','Awaiting live data'],
-    ['BREADTH','Advancers / Decliners','Awaiting live data'],
-    ['STRONGEST SECTOR','Banking','Demo'],
-    ['WEAKEST SECTOR','IT','Demo']
-   ].map(([label,value,sub])=>
+   {summaryCards.map(([label,value,sub])=>
     <div key={label} style={panel}>
-     <div style={{fontSize:10,color:'#91a2a9',letterSpacing:1}}>{label}</div>
-     <strong style={{display:'block',marginTop:8,fontSize:16}}>{value}</strong>
-     <div style={{fontSize:11,color:'#91a2a9',marginTop:6}}>{sub}</div>
+     <div style={{fontSize:10,color:'#91a2a9',letterSpacing:1}}>
+      {label}
+     </div>
+     <strong style={{display:'block',marginTop:8,fontSize:16}}>
+      {value}
+     </strong>
+     <div style={{fontSize:11,color:'#91a2a9',marginTop:6}}>
+      {sub}
+     </div>
     </div>
    )}
   </div>
-
   <section style={panel}>
    <div style={{
     display:'flex',
