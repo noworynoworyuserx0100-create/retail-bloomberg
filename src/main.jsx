@@ -1443,8 +1443,17 @@ function HeatmapUI({ticks}){
  );
 
  const allStocks=liveStocks;
- const gainers=[];
- const losers=[];
+  const validStocks=liveStocks.filter(stock=>stock.changeAvailable);
+
+ const gainers=[...validStocks]
+  .sort((a,b)=>b.change-a.change)
+  .slice(0,5)
+  .map(stock=>[stock.symbol,stock.change]);
+
+ const losers=[...validStocks]
+  .sort((a,b)=>a.change-b.change)
+  .slice(0,5)
+  .map(stock=>[stock.symbol,stock.change]);
 
  const color=value=>{
   if(value>=2)return '#075b3c';
