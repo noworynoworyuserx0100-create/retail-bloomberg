@@ -1332,8 +1332,9 @@ function HeatmapUI({ticks}){
  const [mode,setMode]=useState('Change %');
  const [universe,setUniverse]=useState('NIFTY 50');
  const [timeframe,setTimeframe]=useState('1D');
- const [historicalChanges,setHistoricalChanges]=useState({});
- const [historyStatus,setHistoryStatus]=useState('');
+const [historicalChanges,setHistoricalChanges]=useState({});
+const [historicalCandles,setHistoricalCandles]=useState({});
+const [historyStatus,setHistoryStatus]=useState('');
  const [heatmapInstruments,setHeatmapInstruments]=useState([]);
  const [heatmapStatus,setHeatmapStatus]=useState('Loading instruments...');
  const [heatmapTokens,setHeatmapTokens]=useState([]);
@@ -1403,26 +1404,16 @@ function HeatmapUI({ticks}){
   return()=>{cancelled=true;};
  },[universe]);
  
- useEffect(()=>{
-  if(timeframe==='1D'){
-   setHistoricalChanges({});
-   setHistoryStatus('');
-   return;
-  }
 
+ useEffect(()=>{
   if(!heatmapInstruments.length)return;
 
   let cancelled=false;
 
-  async function loadHistoricalChanges(){
-   setHistoricalChanges({});
-   setHistoryStatus('Loading historical performance...');
+  async function loadHistoricalCandles(){
+   setHistoryStatus('Loading one-year historical candles...');
 
-   const days=timeframe==='1W'?7:
-    timeframe==='1M'?30:365;
-
-   const interval='ONE_DAY';
-   const changes={};
+   const allCandles={};
    const errors=[];
    let received=0;
 
@@ -1433,7 +1424,7 @@ function HeatmapUI({ticks}){
      const batch=symbols.slice(i,i+20);
 
      const url=
-      `https://retail-bloomberg-2.onrender.com/api/v1/heatmap/candles?symbols=${encodeURIComponent(batch.join(','))}&interval=${interval}&days=${days}`;
+      `https://retail-bloomberg-2.onrender.com/api/v1/heatmap/candles?symbols=${encodeURIComponent(batch.join(','))}&interval=ONE_DAY&days=365`;
 
      const response=await fetch(url);
 
@@ -1448,42 +1439,38 @@ function HeatmapUI({ticks}){
 
       const candles=item.candles||[];
 
-      if(item.error){
-       errors.push(`${item.symbol}: ${item.error}`);
+      if(item.error||!candles.length){
+       errors.push(
+        `${item.symbol}: ${item.error||'No candles returned'}`
+       );
        return;
       }
 
-      if(candles.length<1){
-       errors.push(`${item.symbol}: No candles returned`);
-       return;
-      }
-
-      const first=Number(candles[0].open);
-      const last=Number(candles[candles.length-1].close);
-
-      if(first>0&&last>0){
-       changes[item.symbol]=((last-first)/first)*100;
-      }else{
-       errors.push(`${item.symbol}: Invalid candle prices`);
-      }
+      allCandles[item.symbol]=candles;
      });
 
      (result.missing||[]).forEach(symbol=>{
       errors.push(`${symbol}: Instrument not found`);
      });
+
+     if(cancelled)return;
+
+     setHistoryStatus(
+      `Historical candles received: ${Object.keys(allCandles).length}/${heatmapInstruments.length} stocks`
+     );
     }
 
     if(!cancelled){
-     setHistoricalChanges(changes);
+     setHistoricalCandles(allCandles);
 
-     const loaded=Object.keys(changes).length;
+     const loaded=Object.keys(allCandles).length;
      const failed=heatmapInstruments.length-loaded;
-
-     const examples=errors.slice(0,5).join(' | ');
 
      setHistoryStatus(
       `${loaded}/${heatmapInstruments.length} loaded · ${failed} failed · ${received} responses`+
-      (examples?` · Details: ${examples}`:'')
+      (errors.length
+       ? ` · Details: ${errors.slice(0,3).join(' | ')}`
+       : '')
      );
     }
 
@@ -1494,10 +1481,52 @@ function HeatmapUI({ticks}){
    }
   }
 
-  loadHistoricalChanges();
+  loadHistoricalCandles();
 
-  return()=>{cancelled=true;};
- },[timeframe,heatmapInstruments]);
+  return()=>{
+   cancelled=true;
+  };
+
+ },[heatmapInstruments]);
+
+
+ useEffect(()=>{
+  if(timeframe==='1D'||!Object.keys(historicalCandles).length){
+   setHistoricalChanges({});
+   return;
+  }
+
+  const lookbackDays=
+   timeframe==='1W'?7:
+   timeframe==='1M'?30:365;
+
+  const cutoff=Date.now()/1000-lookbackDays*86400;
+
+  const changes={};
+
+  Object.entries(historicalCandles).forEach(([symbol,candles])=>{
+   const ordered=[...candles].sort(
+    (a,b)=>Number(a.time)-Number(b.time)
+   );
+
+   const last=ordered[ordered.length-1];
+
+   const first=
+    ordered.find(candle=>Number(candle.time)>=cutoff)
+    ||ordered[0];
+
+   const firstPrice=Number(first?.open);
+   const lastPrice=Number(last?.close);
+
+   if(firstPrice>0&&lastPrice>0){
+    changes[symbol]=
+     ((lastPrice-firstPrice)/firstPrice)*100;
+   }
+  });
+
+  setHistoricalChanges(changes);
+
+ },[timeframe,historicalCandles]);
 
  const liveStocks=heatmapInstruments.map(instrument=>{
   const token=String(instrument.token);
