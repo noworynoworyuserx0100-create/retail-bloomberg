@@ -1,5 +1,7 @@
 from contextlib import asynccontextmanager
 import asyncio
+import time
+from threading import Lock
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -17,6 +19,27 @@ from .instrument_master import (
 from .news_intelligence import get_premarket_news
 
 IST = ZoneInfo("Asia/Kolkata")
+HISTORY_CALL_LOCK = Lock()
+HISTORY_CACHE = {}
+HISTORY_CACHE_TTL = 600
+HISTORY_LAST_CALL = 0.0
+
+
+def get_candle_data_throttled(params):
+    global HISTORY_LAST_CALL
+
+    with HISTORY_CALL_LOCK:
+        elapsed = time.monotonic() - HISTORY_LAST_CALL
+        wait_time = 1.2 - elapsed
+
+        if wait_time > 0:
+            time.sleep(wait_time)
+
+        response = angel_feed.smart.getCandleData(params)
+
+        HISTORY_LAST_CALL = time.monotonic()
+
+        return response
 
 # These are the same tokens currently used by the live-feed setup.
 # Verify them against the latest official Angel One instrument master.
@@ -594,10 +617,40 @@ async def heatmap_candles(
             }
 
             try:
-                response = await run_in_threadpool(
-                    angel_feed.smart.getCandleData,
-                    params
-                )
+                cache_key = (
+    instrument["token"],
+    interval,
+    days
+)
+
+cached = HISTORY_CACHE.get(cache_key)
+
+if (
+    cached
+    and time.monotonic() - cached["time"] < HISTORY_CACHE_TTL
+):
+    candles = cached["candles"]
+
+   if candles:
+    HISTORY_CACHE[cache_key] = {
+        "time": time.monotonic(),
+        "candles": candles
+    }
+
+results.append({
+    "symbol": symbol,
+    "token": instrument["token"],
+    "count": len(candles),
+    "candles": candles,
+    "cached": False
+})
+
+    continue
+
+response = await run_in_threadpool(
+    get_candle_data_throttled,
+    params
+)
 
                 rows = (
                     response.get("data", [])
