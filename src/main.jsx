@@ -1332,6 +1332,8 @@ function HeatmapUI({ticks}){
  const [mode,setMode]=useState('Change %');
  const [universe,setUniverse]=useState('NIFTY 50');
  const [timeframe,setTimeframe]=useState('1D');
+ const [historicalChanges,setHistoricalChanges]=useState({});
+ const [historyStatus,setHistoryStatus]=useState('');
  const [heatmapInstruments,setHeatmapInstruments]=useState([]);
  const [heatmapStatus,setHeatmapStatus]=useState('Loading instruments...');
  const [heatmapTokens,setHeatmapTokens]=useState([]);
@@ -1400,6 +1402,74 @@ function HeatmapUI({ticks}){
 
   return()=>{cancelled=true;};
  },[universe]);
+  useEffect(()=>{
+  if(timeframe==='1D'){
+   setHistoricalChanges({});
+   setHistoryStatus('');
+   return;
+  }
+
+  if(!heatmapInstruments.length)return;
+
+  let cancelled=false;
+
+  async function loadHistoricalChanges(){
+   setHistoryStatus('Loading historical performance...');
+
+   const days=timeframe==='1W'?7:
+    timeframe==='1M'?30:365;
+
+   const interval='ONE_DAY';
+   const changes={};
+
+   try{
+    const symbols=heatmapInstruments.map(x=>x.symbol);
+
+    for(let i=0;i<symbols.length;i+=20){
+     const batch=symbols.slice(i,i+20);
+
+     const url=
+      `https://retail-bloomberg-2.onrender.com/api/v1/heatmap/candles?symbols=${encodeURIComponent(batch.join(','))}&interval=${interval}&days=${days}`;
+
+     const response=await fetch(url);
+
+     if(!response.ok){
+      throw new Error(`History API ${response.status}`);
+     }
+
+     const result=await response.json();
+
+     (result.results||[]).forEach(item=>{
+      const candles=item.candles||[];
+
+      if(candles.length>=1){
+       const first=Number(candles[0].open);
+       const last=Number(candles[candles.length-1].close);
+
+       if(first>0&&last>0){
+        changes[item.symbol]=((last-first)/first)*100;
+       }
+      }
+     });
+    }
+
+    if(!cancelled){
+     setHistoricalChanges(changes);
+     setHistoryStatus(
+      `${Object.keys(changes).length} stocks historical data loaded`
+     );
+    }
+   }catch(error){
+    if(!cancelled){
+     setHistoryStatus('History error: '+error.message);
+    }
+   }
+  }
+
+  loadHistoricalChanges();
+
+  return()=>{cancelled=true;};
+ },[timeframe,heatmapInstruments]);
  const liveStocks=heatmapInstruments.map(instrument=>{
   const token=String(instrument.token);
   const tick=ticks[token];
@@ -1408,9 +1478,11 @@ function HeatmapUI({ticks}){
   const raw=tick?.raw||{};
   const previousClose=Number(raw.closed_price)/100||0;
 
-  const change=previousClose>0&&price>0
-   ?((price-previousClose)/previousClose)*100
-   :0;
+   const change=timeframe==='1D'
+   ?(previousClose>0&&price>0
+     ?((price-previousClose)/previousClose)*100
+     :0)
+   :(historicalChanges[instrument.symbol]??0); 
 
   const meta=(HEATMAP_UNIVERSES[universe]||[])
    .find(item=>item.symbol===instrument.symbol);
