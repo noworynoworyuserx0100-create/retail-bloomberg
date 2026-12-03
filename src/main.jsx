@@ -1496,8 +1496,13 @@ function HeatmapUI({ticks}){
    previousClose,
    change,
    raw,
-   live:Boolean(price),
-   changeAvailable:previousClose>0
+      live:Boolean(price),
+   changeAvailable:timeframe==='1D'
+    ?previousClose>0
+    :Object.prototype.hasOwnProperty.call(
+      historicalChanges,
+      instrument.symbol
+     )
   };
  });
 
@@ -1830,6 +1835,9 @@ function HeatmapUI({ticks}){
     marginBottom:10
    }}>
     <div>Feed status: {heatmapStatus}</div>
+        <div style={{marginTop:6}}>
+     Historical status: {timeframe==='1D'?'Live daily calculation':historyStatus}
+    </div>
     <div style={{marginTop:6}}>
      Instruments resolved: {heatmapInstruments.length}
     </div>
