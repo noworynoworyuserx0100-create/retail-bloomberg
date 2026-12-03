@@ -130,6 +130,49 @@ async def market_status():
 @app.get("/api/v1/market/latest")
 async def latest():
     return state.latest_ticks
+    
+@app.get("/api/v1/heatmap/instruments")
+async def heatmap_instruments(symbols: str):
+    symbol_list = [
+        symbol.strip().upper()
+        for symbol in symbols.split(",")
+        if symbol.strip()
+    ]
+
+    if not symbol_list or len(symbol_list) > 500:
+        raise HTTPException(
+            status_code=400,
+            detail="Provide 1-500 stock symbols"
+        )
+
+    try:
+        instruments = await run_in_threadpool(
+            get_equity_instruments,
+            symbol_list
+        )
+
+        resolved_symbols = {
+            item["symbol"] for item in instruments
+        }
+
+        missing = [
+            symbol for symbol in symbol_list
+            if symbol not in resolved_symbols
+        ]
+
+        return {
+            "requested": len(symbol_list),
+            "resolved": len(instruments),
+            "missing": missing,
+            "instruments": instruments
+        }
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Heatmap instrument resolution failed: {exc}"
+        )
+
 
 
 @app.get("/api/v1/market/candles")
