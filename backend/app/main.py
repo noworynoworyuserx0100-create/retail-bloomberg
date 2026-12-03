@@ -29,17 +29,48 @@ def get_candle_data_throttled(params):
     global HISTORY_LAST_CALL
 
     with HISTORY_CALL_LOCK:
-        elapsed = time.monotonic() - HISTORY_LAST_CALL
-        wait_time = 1.2 - elapsed
+        last_error = None
 
-        if wait_time > 0:
-            time.sleep(wait_time)
+        for attempt in range(3):
+            elapsed = time.monotonic() - HISTORY_LAST_CALL
+            wait_time = 4.0 - elapsed
 
-        response = angel_feed.smart.getCandleData(params)
+            if wait_time > 0:
+                time.sleep(wait_time)
 
-        HISTORY_LAST_CALL = time.monotonic()
+            try:
+                response = angel_feed.smart.getCandleData(params)
+                HISTORY_LAST_CALL = time.monotonic()
 
-        return response
+                if response and response.get("status"):
+                    return response
+
+                message = str(
+                    response.get("message", response)
+                    if response else "Empty Angel One response"
+                )
+
+                retryable = any(word in message.lower() for word in [
+                    "rate", "access denied", "timeout",
+                    "connection", "temporarily"
+                ])
+
+                if not retryable:
+                    return response
+
+                last_error = RuntimeError(message)
+
+            except Exception as exc:
+                HISTORY_LAST_CALL = time.monotonic()
+                last_error = exc
+
+            if attempt < 2:
+                time.sleep(8 * (attempt + 1))
+
+        raise RuntimeError(
+            f"Historical API failed after 3 attempts: {last_error}"
+        )
+
 
 # These are the same tokens currently used by the live-feed setup.
 # Verify them against the latest official Angel One instrument master.
@@ -496,55 +527,6 @@ async def premarket_news(category: str = "all"):
             status_code=502,
             detail="Unable to retrieve pre-market news"
         )
-@app.get("/api/v1/heatmap/instruments")
-async def heatmap_instruments(symbols: str):
-    symbol_list = [
-        symbol.strip().upper()
-        for symbol in symbols.split(",")
-        if symbol.strip()
-    ]
-
-    if not symbol_list:
-        raise HTTPException(
-            status_code=400,
-            detail="Provide stock symbols"
-        )
-
-    if len(symbol_list) > 500:
-        raise HTTPException(
-            status_code=400,
-            detail="Maximum 500 symbols per request"
-        )
-
-    try:
-        results = await run_in_threadpool(
-            get_equity_instruments,
-            symbol_list
-        )
-
-        found = {
-            item["symbol"]
-            for item in results
-        }
-
-        missing = [
-            symbol
-            for symbol in symbol_list
-            if symbol not in found
-        ]
-
-        return {
-            "requested": len(symbol_list),
-            "resolved": len(results),
-            "missing": missing,
-            "instruments": results,
-        }
-
-    except Exception as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=f"Instrument resolution failed: {exc}"
-        )
 
 @app.get("/api/v1/heatmap/candles")
 async def heatmap_candles(
@@ -566,10 +548,12 @@ async def heatmap_candles(
 
     interval = interval.strip().upper()
 
-    if interval not in {"ONE_DAY", "ONE_HOUR", "FIFTEEN_MINUTE"}:
+    if interval not in {
+        "ONE_DAY", "ONE_HOUR", "FIFTEEN_MINUTE"
+    }:
         raise HTTPException(
             status_code=400,
-            detail="Supported intervals: ONE_DAY, ONE_HOUR, FIFTEEN_MINUTE"
+            detail="Unsupported interval"
         )
 
     if days < 1 or days > 365:
@@ -591,8 +575,7 @@ async def heatmap_candles(
         )
 
         instrument_map = {
-            item["symbol"]: item
-            for item in instruments
+            item["symbol"]: item for item in instruments
         }
 
         now = datetime.now(IST)
@@ -608,6 +591,31 @@ async def heatmap_candles(
                 missing.append(symbol)
                 continue
 
+            cache_key = (
+                instrument["token"],
+                interval,
+                days
+            )
+
+            cached = HISTORY_CACHE.get(cache_key)
+
+            if (
+                cached
+                and time.monotonic() - cached["time"]
+                < HISTORY_CACHE_TTL
+            ):
+                candles = cached["candles"]
+
+                results.append({
+                    "symbol": symbol,
+                    "token": instrument["token"],
+                    "count": len(candles),
+                    "candles": candles,
+                    "cached": True
+                })
+
+                continue
+
             params = {
                 "exchange": "NSE",
                 "symboltoken": instrument["token"],
@@ -617,40 +625,10 @@ async def heatmap_candles(
             }
 
             try:
-                cache_key = (
-    instrument["token"],
-    interval,
-    days
-)
-
-cached = HISTORY_CACHE.get(cache_key)
-
-if (
-    cached
-    and time.monotonic() - cached["time"] < HISTORY_CACHE_TTL
-):
-    candles = cached["candles"]
-
-   if candles:
-    HISTORY_CACHE[cache_key] = {
-        "time": time.monotonic(),
-        "candles": candles
-    }
-
-results.append({
-    "symbol": symbol,
-    "token": instrument["token"],
-    "count": len(candles),
-    "candles": candles,
-    "cached": False
-})
-
-    continue
-
-response = await run_in_threadpool(
-    get_candle_data_throttled,
-    params
-)
+                response = await run_in_threadpool(
+                    get_candle_data_throttled,
+                    params
+                )
 
                 rows = (
                     response.get("data", [])
@@ -680,11 +658,18 @@ response = await run_in_threadpool(
                         "volume": float(row[5])
                     })
 
+                if candles:
+                    HISTORY_CACHE[cache_key] = {
+                        "time": time.monotonic(),
+                        "candles": candles
+                    }
+
                 results.append({
                     "symbol": symbol,
                     "token": instrument["token"],
                     "count": len(candles),
-                    "candles": candles
+                    "candles": candles,
+                    "cached": False
                 })
 
             except Exception as exc:
