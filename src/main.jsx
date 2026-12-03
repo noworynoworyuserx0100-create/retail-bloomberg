@@ -1402,7 +1402,8 @@ function HeatmapUI({ticks}){
 
   return()=>{cancelled=true;};
  },[universe]);
-  useEffect(()=>{
+ 
+ useEffect(()=>{
   if(timeframe==='1D'){
    setHistoricalChanges({});
    setHistoryStatus('');
@@ -1414,6 +1415,7 @@ function HeatmapUI({ticks}){
   let cancelled=false;
 
   async function loadHistoricalChanges(){
+   setHistoricalChanges({});
    setHistoryStatus('Loading historical performance...');
 
    const days=timeframe==='1W'?7:
@@ -1421,6 +1423,8 @@ function HeatmapUI({ticks}){
 
    const interval='ONE_DAY';
    const changes={};
+   const errors=[];
+   let received=0;
 
    try{
     const symbols=heatmapInstruments.map(x=>x.symbol);
@@ -1440,28 +1444,52 @@ function HeatmapUI({ticks}){
      const result=await response.json();
 
      (result.results||[]).forEach(item=>{
+      received++;
+
       const candles=item.candles||[];
 
-      if(candles.length>=1){
-       const first=Number(candles[0].open);
-       const last=Number(candles[candles.length-1].close);
-
-       if(first>0&&last>0){
-        changes[item.symbol]=((last-first)/first)*100;
-       }
+      if(item.error){
+       errors.push(`${item.symbol}: ${item.error}`);
+       return;
       }
+
+      if(candles.length<1){
+       errors.push(`${item.symbol}: No candles returned`);
+       return;
+      }
+
+      const first=Number(candles[0].open);
+      const last=Number(candles[candles.length-1].close);
+
+      if(first>0&&last>0){
+       changes[item.symbol]=((last-first)/first)*100;
+      }else{
+       errors.push(`${item.symbol}: Invalid candle prices`);
+      }
+     });
+
+     (result.missing||[]).forEach(symbol=>{
+      errors.push(`${symbol}: Instrument not found`);
      });
     }
 
     if(!cancelled){
      setHistoricalChanges(changes);
+
+     const loaded=Object.keys(changes).length;
+     const failed=heatmapInstruments.length-loaded;
+
+     const examples=errors.slice(0,5).join(' | ');
+
      setHistoryStatus(
-      `${Object.keys(changes).length} stocks historical data loaded`
+      `${loaded}/${heatmapInstruments.length} loaded · ${failed} failed · ${received} responses`+
+      (examples?` · Details: ${examples}`:'')
      );
     }
+
    }catch(error){
     if(!cancelled){
-     setHistoryStatus('History error: '+error.message);
+     setHistoryStatus('History request failed: '+error.message);
     }
    }
   }
@@ -1470,6 +1498,7 @@ function HeatmapUI({ticks}){
 
   return()=>{cancelled=true;};
  },[timeframe,heatmapInstruments]);
+
  const liveStocks=heatmapInstruments.map(instrument=>{
   const token=String(instrument.token);
   const tick=ticks[token];
