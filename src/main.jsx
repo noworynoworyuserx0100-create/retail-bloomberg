@@ -1879,7 +1879,7 @@ function HeatmapUI({ticks}){
       Tick raw fields: {Object.keys(liveStocks.find(stock=>stock.live)?.raw||{}).join(', ')}
      </div>
      <div style={{marginTop:6}}>
-      Close field: {String(liveStocks.find(stock=>stock.live)?.raw?.close_price)}
+      Closed price raw: {String(liveStocks.find(stock=>stock.live)?.raw?.closed_price)}
      </div>
     </div>
        </div>
