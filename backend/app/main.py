@@ -621,8 +621,11 @@ async def heatmap_candles(
             item["symbol"]: item for item in instruments
         }
 
-        now = datetime.now(IST)
-        start = now - timedelta(days=days)
+                now = datetime.now(IST)
+
+        # Fetch one year of daily candles for all heatmap timeframes.
+        request_days = 365 if interval == "ONE_DAY" else days
+        start = now - timedelta(days=request_days)
 
         results = []
         missing = []
@@ -634,10 +637,9 @@ async def heatmap_candles(
                 missing.append(symbol)
                 continue
 
-            cache_key = (
+                       cache_key = (
                 instrument["token"],
-                interval,
-                days
+                interval
             )
 
             cached = HISTORY_CACHE.get(cache_key)
