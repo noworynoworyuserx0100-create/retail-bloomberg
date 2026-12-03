@@ -1338,19 +1338,53 @@ const [historyStatus,setHistoryStatus]=useState('');
  const [heatmapInstruments,setHeatmapInstruments]=useState([]);
  const [heatmapStatus,setHeatmapStatus]=useState('Loading instruments...');
  const [heatmapTokens,setHeatmapTokens]=useState([]);
+ const [heatmapConstituents,setHeatmapConstituents]=useState([]);
 
+ 
  useEffect(()=>{
   let cancelled=false;
 
   async function loadHeatmapTokens(){
    try{
-    const symbols=HEATMAP_UNIVERSES[universe]||[];
+    let symbols=HEATMAP_UNIVERSES[universe]||[];
 
     if(!symbols.length){
-     setHeatmapInstruments([]);
-     setHeatmapTokens([]);
-     setHeatmapStatus(`${universe} constituents not configured yet`);
-     return;
+     const indexIds={
+      'NIFTY 100':'nifty-100',
+      'NIFTY 500':'nifty-500',
+      'NIFTY BANK':'nifty-bank'
+     };
+
+     const indexId=indexIds[universe];
+     if(!indexId)throw new Error(`Unknown universe: ${universe}`);
+
+     setHeatmapStatus(`Loading ${universe} constituents...`);
+
+     const constituentResponse=await fetch(
+      `https://api.dharun.dev/v1/indices/${indexId}`
+     );
+
+     if(!constituentResponse.ok){
+      throw new Error(`Constituent API error: ${constituentResponse.status}`);
+     }
+
+     const constituentResult=await constituentResponse.json();
+     const members=constituentResult?.data?.members||[];
+
+     if(!members.length){
+      throw new Error(`No constituents returned for ${universe}`);
+     }
+
+     symbols=members.map(member=>({
+      symbol:String(member.symbol||'').toUpperCase(),
+      name:member.company||member.symbol,
+      sector:member.industry||'Other'
+     })).filter(member=>member.symbol);
+
+     if(cancelled)return;
+     setHeatmapConstituents(symbols);
+    }else{
+     setHeatmapConstituents(symbols);
     }
 
     setHeatmapStatus('Resolving Angel One tokens...');
@@ -1375,7 +1409,7 @@ const [historyStatus,setHistoryStatus]=useState('');
     const tokens=(result.instruments||[]).map(x=>String(x.token));
 
     for(let i=0;i<tokens.length;i+=100){
-     await fetch(
+     const subscribeResponse=await fetch(
       'https://retail-bloomberg-2.onrender.com/api/v1/market/subscribe',
       {
        method:'POST',
@@ -1387,10 +1421,16 @@ const [historyStatus,setHistoryStatus]=useState('');
        })
       }
      );
+
+     if(!subscribeResponse.ok){
+      throw new Error(`Subscription error ${subscribeResponse.status}`);
+     }
     }
 
     if(!cancelled){
-     setHeatmapStatus(`${result.resolved} instruments resolved · Live subscription requested`);
+     setHeatmapStatus(
+      `${result.resolved}/${result.requested} resolved · Live subscription requested`
+     );
     }
    }catch(error){
     if(!cancelled){
@@ -1403,7 +1443,7 @@ const [historyStatus,setHistoryStatus]=useState('');
 
   return()=>{cancelled=true;};
  },[universe]);
- 
+
 
  useEffect(()=>{
   if(!heatmapInstruments.length)return;
@@ -1542,8 +1582,10 @@ const [historyStatus,setHistoryStatus]=useState('');
      :0)
    :(historicalChanges[instrument.symbol]??0); 
 
-  const meta=(HEATMAP_UNIVERSES[universe]||[])
-   .find(item=>item.symbol===instrument.symbol);
+  const meta=(heatmapConstituents.length
+   ?heatmapConstituents
+   :(HEATMAP_UNIVERSES[universe]||[])
+  ).find(item=>item.symbol===instrument.symbol);
 
   return {
    symbol:instrument.symbol||instrument.name||token,
