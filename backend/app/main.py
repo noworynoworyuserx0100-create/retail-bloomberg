@@ -139,11 +139,13 @@ async def heatmap_instruments(symbols: str):
         if symbol.strip()
     ]
 
-  if not symbol_list or len(symbol_list) > 600:
-    raise HTTPException(
-        status_code=400,
-        detail="Provide 1-600 stock symbols"
-    )
+  
+    if not symbol_list or len(symbol_list) > 600:
+        raise HTTPException(
+            status_code=400,
+            detail="Provide 1-600 stock symbols"
+        )
+
 
     try:
         instruments = await run_in_threadpool(
